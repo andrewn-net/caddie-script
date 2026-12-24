@@ -3,6 +3,7 @@ import {
   cloneDefaultBag,
   createSeededRng,
   dispersionEllipse,
+  effectiveCarryM,
   sampleShot,
   sampleShots,
 } from "../src/lib/bag";
@@ -16,7 +17,7 @@ describe("bag dispersion helpers", () => {
     expect(bag.clubs.map((club) => club.shortLabel)).toEqual(
       expect.arrayContaining(["Dr", "3W", "5i", "PW"]),
     );
-    expect(driver.carryMetres).toBeGreaterThan(180);
+    expect(effectiveCarryM(driver)).toBeGreaterThan(180);
   });
 
   it("builds 1-sigma and 2-sigma ellipses from club spreads", () => {
@@ -43,6 +44,6 @@ describe("bag dispersion helpers", () => {
     const meanY =
       shots.reduce((sum, shot) => sum + shot.yMetres, 0) / shots.length;
     expect(meanX).toBeCloseTo(driver.biasMetres, 0);
-    expect(meanY).toBeCloseTo(driver.carryMetres, 0);
+    expect(meanY).toBeCloseTo(effectiveCarryM(driver), 0);
   });
 });

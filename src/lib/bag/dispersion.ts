@@ -1,3 +1,4 @@
+import { effectiveCarryM } from "./rollout";
 import type {
   Club,
   DispersionEllipse,
@@ -42,7 +43,7 @@ export function dispersionEllipse(club: Club, sigma: 1 | 2): DispersionEllipse {
 export function sampleShot(club: Club, rng: RandomSource): SampledShot {
   return {
     xMetres: club.biasMetres + club.lateralSdMetres * gaussianSample(rng),
-    yMetres: club.carryMetres + club.longitudinalSdMetres * gaussianSample(rng),
+    yMetres: effectiveCarryM(club) + club.longitudinalSdMetres * gaussianSample(rng),
   };
 }
 

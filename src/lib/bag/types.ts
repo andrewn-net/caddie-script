@@ -3,7 +3,16 @@ export interface Club {
   name: string;
   /** Compact map label, e.g. Dr, 3W, 5i, PW. */
   shortLabel: string;
-  carryMetres: number;
+  /**
+   * User-entered carry in metres. `null` means derive carry from total
+   * using the club-category rollout ratio.
+   */
+  carryM: number | null;
+  /**
+   * User-entered total in metres. `null` means derive total from carry
+   * using the club-category rollout ratio.
+   */
+  totalM: number | null;
   longitudinalSdMetres: number;
   lateralSdMetres: number;
   /** Mean lateral miss in metres. Negative = left, positive = right. */

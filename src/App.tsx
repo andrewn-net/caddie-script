@@ -6,27 +6,38 @@ import { BagEditor } from "./components/BagEditor";
 import { CourseLoader } from "./components/CourseLoader";
 import { HoleMap } from "./components/HoleMap";
 import { HoleSwitcher } from "./components/HoleSwitcher";
+import { RecommendedPlay } from "./components/RecommendedPlay";
 import { UnitToggle } from "./components/UnitToggle";
 import { WindPanel } from "./components/WindPanel";
 import { courseFromUnknown } from "./lib/courseIo";
-import type { BagProfile } from "./lib/bag";
+import { effectiveCarryM, effectiveTotalM, type BagProfile } from "./lib/bag";
 import type { CoursePack } from "./lib/osm/types";
+import {
+  holeToOptimizeInput,
+  optimizeHole,
+  type HoleOptimization,
+  type Strategy,
+} from "./lib/optimizer";
 import { compassLabel, type WindVector } from "./lib/physics";
 import { planClubShot } from "./lib/shotPlan";
 import {
   loadBag,
   loadCachedCourse,
   loadClubOverlay,
+  loadOptimizerOverlay,
   loadScorecard,
   loadSelectedClubId,
+  loadStrategy,
   loadTeeTime,
   loadUnits,
   loadWindOverride,
   saveBag,
   saveCachedCourse,
   saveClubOverlay,
+  saveOptimizerOverlay,
   saveScorecard,
   saveSelectedClubId,
+  saveStrategy,
   saveTeeTime,
   saveUnits,
   saveWindOverride,
@@ -78,6 +89,11 @@ export default function App() {
     () => loadSelectedClubId() ?? loadBag().clubs[0]?.id ?? null,
   );
   const [overlayEnabled, setOverlayEnabled] = useState(() => loadClubOverlay());
+  const [optimizerOverlay, setOptimizerOverlay] = useState(() =>
+    loadOptimizerOverlay(),
+  );
+  const [strategy, setStrategy] = useState<Strategy>(() => loadStrategy());
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [teeTime, setTeeTime] = useState(initialTeeTime);
   const [override, setOverride] = useState<ManualWindOverride>(() =>
     loadWindOverride(),
@@ -112,14 +128,43 @@ export default function App() {
       : null;
 
   const overlay = useMemo(() => {
-    if (!hole || !selectedClub || !overlayEnabled) return null;
+    if (!hole || !selectedClub || !overlayEnabled || optimizerOverlay) return null;
     return planClubShot(
       selectedClub,
       activeWind,
       hole.local.axisBearingDeg,
       hole.lengthMetres,
     );
-  }, [hole, selectedClub, overlayEnabled, activeWind]);
+  }, [hole, selectedClub, overlayEnabled, optimizerOverlay, activeWind]);
+
+  const holeScorePreview = hole
+    ? (scorecard[String(hole.ref)] ?? {
+        par: hole.par,
+        strokeIndex: hole.strokeIndex,
+      })
+    : null;
+
+  const plan: HoleOptimization | null = useMemo(() => {
+    if (!hole) return null;
+    try {
+      return optimizeHole(
+        holeToOptimizeInput(
+          hole,
+          bag.clubs,
+          activeWind,
+          strategy,
+          holeScorePreview?.par ?? null,
+        ),
+      );
+    } catch {
+      return null;
+    }
+  }, [hole, bag.clubs, activeWind, strategy, holeScorePreview?.par]);
+
+  const previewResult =
+    plan?.ranked.find((item) => item.candidate.id === previewId) ??
+    plan?.recommended ??
+    null;
 
   useEffect(() => {
     saveUnits(unit);
@@ -149,6 +194,18 @@ export default function App() {
   useEffect(() => {
     saveClubOverlay(overlayEnabled);
   }, [overlayEnabled]);
+
+  useEffect(() => {
+    saveOptimizerOverlay(optimizerOverlay);
+  }, [optimizerOverlay]);
+
+  useEffect(() => {
+    saveStrategy(strategy);
+  }, [strategy]);
+
+  useEffect(() => {
+    setPreviewId(null);
+  }, [hole?.ref, strategy]);
 
   useEffect(() => {
     saveTeeTime(teeTime);
@@ -305,19 +362,38 @@ export default function App() {
                     {bag.clubs.map((club) => (
                       <option key={club.id} value={club.id}>
                         {club.shortLabel} · {club.name} ·{" "}
-                        {formatDistance(club.carryMetres, unit)}
+                        {formatDistance(effectiveCarryM(club), unit)} carry ·{" "}
+                        {formatDistance(effectiveTotalM(club), unit)} total
                       </option>
                     ))}
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={overlayEnabled}
-                    onChange={(event) => setOverlayEnabled(event.target.checked)}
-                  />
-                  Club overlay
-                </label>
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={overlayEnabled}
+                      disabled={optimizerOverlay}
+                      onChange={(event) => setOverlayEnabled(event.target.checked)}
+                    />
+                    Club overlay
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={optimizerOverlay}
+                      onChange={(event) =>
+                        setOptimizerOverlay(event.target.checked)
+                      }
+                    />
+                    Optimizer overlay
+                  </label>
+                  {optimizerOverlay ? (
+                    <p className="text-[11px] text-[#4b5a50]">
+                      Club overlay hides while the optimizer overlay is on.
+                    </p>
+                  ) : null}
+                </div>
               </div>
 
               {activeWind ? (
@@ -348,8 +424,16 @@ export default function App() {
                 unit={unit}
                 wind={activeWind}
                 overlay={overlay}
+                optimizer={optimizerOverlay ? previewResult : null}
               />
-              {overlay ? (
+              {optimizerOverlay && previewResult ? (
+                <p className="mt-2 text-xs text-[#4b5a50]">
+                  Optimizer: dashed green line is the aim, red dot is the
+                  wind-adjusted landing, black dot is the simulated mean, solid
+                  ellipse is 1σ, dashed ellipse is 2σ, and the shot cloud is
+                  colour-coded by surface.
+                </p>
+              ) : overlay ? (
                 <p className="mt-2 text-xs text-[#4b5a50]">
                   Overlay: white dot is still-air carry, red dot is wind-adjusted
                   landing, solid ellipse is 1σ, dashed ellipse is 2σ.
@@ -364,6 +448,15 @@ export default function App() {
                 <li>{hole.pin ? "Pin mapped" : "Pin inferred"}</li>
               </ul>
             </section>
+
+            <RecommendedPlay
+              plan={plan}
+              unit={unit}
+              strategy={strategy}
+              previewId={previewId}
+              onStrategyChange={setStrategy}
+              onPreview={setPreviewId}
+            />
 
             <CourseLoader
               pack={pack}
