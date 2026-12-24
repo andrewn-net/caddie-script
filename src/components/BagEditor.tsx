@@ -1,4 +1,16 @@
-import { blankClub, cloneDefaultBag, type BagProfile, type Club } from "../lib/bag";
+import {
+  blankClub,
+  carryIsEstimated,
+  cloneDefaultBag,
+  clubDistanceWarning,
+  effectiveCarryM,
+  effectiveTotalM,
+  setClubCarry,
+  setClubTotal,
+  totalIsEstimated,
+  type BagProfile,
+  type Club,
+} from "../lib/bag";
 import {
   convertDistance,
   unitLabel,
@@ -15,8 +27,7 @@ interface BagEditorProps {
 }
 
 function displayDistance(metres: number, unit: DistanceUnit): string {
-  const value = convertDistance(metres, unit);
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return String(Math.round(convertDistance(metres, unit)));
 }
 
 function parseDisplayDistance(raw: string, unit: DistanceUnit): number | null {
@@ -33,17 +44,19 @@ export function BagEditor({
   onChange,
   onSelectClub,
 }: BagEditorProps) {
-  function updateClub(id: string, patch: Partial<Club>) {
+  function updateClub(id: string, patch: Partial<Club> | Club) {
     onChange({
-      clubs: bag.clubs.map((club) => (club.id === id ? { ...club, ...patch } : club)),
+      clubs: bag.clubs.map((club) =>
+        club.id === id ? { ...club, ...patch } : club,
+      ),
     });
   }
 
-  function updateDistance(
+  function updateSpread(
     id: string,
     field: keyof Pick<
       Club,
-      "carryMetres" | "longitudinalSdMetres" | "lateralSdMetres" | "biasMetres"
+      "longitudinalSdMetres" | "lateralSdMetres" | "biasMetres"
     >,
     raw: string,
   ) {
@@ -58,8 +71,10 @@ export function BagEditor({
         <div>
           <h2 className="text-base font-semibold">Bag & dispersion</h2>
           <p className="mt-1 text-sm text-[#4b5a50]">
-            Carries and spreads are stored in metres and shown in {unitLabel(unit)}.
-            Bias is negative left, positive right.
+            Enter carry, total, or both. Distances are stored in metres and shown
+            in {unitLabel(unit)}. A muted <span className="font-semibold">est.</span>{" "}
+            value is auto-filled from the club rollout table. Clear a field to
+            return it to auto-estimate. Bias is negative left, positive right.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -87,6 +102,9 @@ export function BagEditor({
       <div className="mt-4 flex flex-col gap-3">
         {bag.clubs.map((club) => {
           const selected = club.id === selectedClubId;
+          const carryEstimated = carryIsEstimated(club);
+          const totalEstimated = totalIsEstimated(club);
+          const warning = clubDistanceWarning(club);
           return (
             <article
               key={club.id}
@@ -141,14 +159,69 @@ export function BagEditor({
                 </label>
                 <label className="text-xs font-semibold text-[#4b5a50]">
                   Carry ({unit === "yards" ? "yd" : "m"})
+                  {carryEstimated ? (
+                    <span className="ml-1 font-semibold text-[#7a6a45]">est.</span>
+                  ) : null}
                   <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
+                    className={`mt-1 w-full rounded-lg border border-[#d7d0bf] px-2 py-1 text-sm ${
+                      carryEstimated
+                        ? "bg-[#f4f1e6] text-[#4b5a50]"
+                        : "bg-white text-[#1c2b22]"
+                    }`}
                     inputMode="decimal"
-                    value={displayDistance(club.carryMetres, unit)}
+                    value={displayDistance(effectiveCarryM(club), unit)}
                     onChange={(event) =>
-                      updateDistance(club.id, "carryMetres", event.target.value)
+                      updateClub(
+                        club.id,
+                        setClubCarry(
+                          club,
+                          parseDisplayDistance(event.target.value, unit),
+                        ),
+                      )
                     }
                   />
+                  {!carryEstimated ? (
+                    <button
+                      type="button"
+                      className="mt-1 text-[11px] font-semibold text-[#1b5c34] underline"
+                      onClick={() => updateClub(club.id, setClubCarry(club, null))}
+                    >
+                      Auto carry
+                    </button>
+                  ) : null}
+                </label>
+                <label className="text-xs font-semibold text-[#4b5a50]">
+                  Total ({unit === "yards" ? "yd" : "m"})
+                  {totalEstimated ? (
+                    <span className="ml-1 font-semibold text-[#7a6a45]">est.</span>
+                  ) : null}
+                  <input
+                    className={`mt-1 w-full rounded-lg border border-[#d7d0bf] px-2 py-1 text-sm ${
+                      totalEstimated
+                        ? "bg-[#f4f1e6] text-[#4b5a50]"
+                        : "bg-white text-[#1c2b22]"
+                    }`}
+                    inputMode="decimal"
+                    value={displayDistance(effectiveTotalM(club), unit)}
+                    onChange={(event) =>
+                      updateClub(
+                        club.id,
+                        setClubTotal(
+                          club,
+                          parseDisplayDistance(event.target.value, unit),
+                        ),
+                      )
+                    }
+                  />
+                  {!totalEstimated ? (
+                    <button
+                      type="button"
+                      className="mt-1 text-[11px] font-semibold text-[#1b5c34] underline"
+                      onClick={() => updateClub(club.id, setClubTotal(club, null))}
+                    >
+                      Auto total
+                    </button>
+                  ) : null}
                 </label>
                 <label className="text-xs font-semibold text-[#4b5a50]">
                   Long SD ({unit === "yards" ? "yd" : "m"})
@@ -157,7 +230,7 @@ export function BagEditor({
                     inputMode="decimal"
                     value={displayDistance(club.longitudinalSdMetres, unit)}
                     onChange={(event) =>
-                      updateDistance(
+                      updateSpread(
                         club.id,
                         "longitudinalSdMetres",
                         event.target.value,
@@ -172,7 +245,7 @@ export function BagEditor({
                     inputMode="decimal"
                     value={displayDistance(club.lateralSdMetres, unit)}
                     onChange={(event) =>
-                      updateDistance(club.id, "lateralSdMetres", event.target.value)
+                      updateSpread(club.id, "lateralSdMetres", event.target.value)
                     }
                   />
                 </label>
@@ -183,11 +256,20 @@ export function BagEditor({
                     inputMode="decimal"
                     value={displayDistance(club.biasMetres, unit)}
                     onChange={(event) =>
-                      updateDistance(club.id, "biasMetres", event.target.value)
+                      updateSpread(club.id, "biasMetres", event.target.value)
                     }
                   />
                 </label>
               </div>
+              {warning ? (
+                <p className="mt-2 text-xs font-medium text-[#8d3b32]">{warning}</p>
+              ) : (
+                <p className="mt-2 text-xs text-[#4b5a50]">
+                  Physics uses carry {displayDistance(effectiveCarryM(club), unit)}{" "}
+                  {unit === "yards" ? "yd" : "m"}
+                  {carryEstimated ? " (estimated from total)" : ""}.
+                </p>
+              )}
             </article>
           );
         })}

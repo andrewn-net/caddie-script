@@ -1,4 +1,4 @@
-import { dispersionEllipse, type Club } from "./bag";
+import { dispersionEllipse, effectiveCarryM, type Club } from "./bag";
 import type { MetrePoint } from "./osm/types";
 import {
   adjustCarryForWind,
@@ -25,19 +25,20 @@ export function planClubShot(
   shotBearingDeg: number,
   holeLengthMetres: number,
 ): ClubOverlayPlan {
-  const stillAir = { x: club.biasMetres, y: club.carryMetres };
+  const carryMetres = effectiveCarryM(club);
+  const stillAir = { x: club.biasMetres, y: carryMetres };
   const adjustment = wind
-    ? adjustCarryForWind(club.carryMetres, wind, shotBearingDeg)
+    ? adjustCarryForWind(carryMetres, wind, shotBearingDeg)
     : {
         carryDeltaMetres: 0,
         driftMetres: 0,
-        adjustedCarryMetres: club.carryMetres,
+        adjustedCarryMetres: carryMetres,
       };
   const ellipse1 = dispersionEllipse(club, 1);
   const ellipse2 = dispersionEllipse(club, 2);
   return {
     club,
-    aim: { x: 0, y: club.carryMetres },
+    aim: { x: 0, y: carryMetres },
     stillAir,
     adjusted: {
       x: club.biasMetres + adjustment.driftMetres,

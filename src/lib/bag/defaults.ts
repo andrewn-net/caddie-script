@@ -4,7 +4,7 @@ function club(
   id: string,
   name: string,
   shortLabel: string,
-  carryMetres: number,
+  carryM: number,
   longitudinalSdMetres: number,
   lateralSdMetres: number,
   biasMetres = 0,
@@ -13,7 +13,8 @@ function club(
     id,
     name,
     shortLabel,
-    carryMetres,
+    carryM,
+    totalM: null,
     longitudinalSdMetres,
     lateralSdMetres,
     biasMetres,
@@ -22,7 +23,8 @@ function club(
 
 /**
  * Sensible mid-handicap starter bag. Distances are typical amateur carries
- * in metres; the editor stores whatever the golfer actually hits.
+ * in metres; totals are auto-estimated from the rollout table until the
+ * golfer enters a measured total.
  */
 export const DEFAULT_BAG: BagProfile = {
   clubs: [
@@ -57,7 +59,8 @@ export function blankClub(): Club {
     id: createClubId(),
     name: "New club",
     shortLabel: "NC",
-    carryMetres: 140,
+    carryM: 140,
+    totalM: null,
     longitudinalSdMetres: 6,
     lateralSdMetres: 9,
     biasMetres: 0,

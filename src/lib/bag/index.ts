@@ -6,6 +6,22 @@ export {
   sampleShot,
   sampleShots,
 } from "./dispersion";
+export {
+  ROLLOUT_RATIO,
+  carryIsEstimated,
+  clubDistanceWarning,
+  effectiveCarryM,
+  effectiveTotalM,
+  estimateCarryFromTotal,
+  estimateTotalFromCarry,
+  inferClubCategory,
+  rolloutFactorFor,
+  rolloutRatioFor,
+  setClubCarry,
+  setClubTotal,
+  totalIsEstimated,
+} from "./rollout";
+export type { ClubCategory } from "./rollout";
 export type {
   BagProfile,
   Club,
@@ -13,4 +29,10 @@ export type {
   RandomSource,
   SampledShot,
 } from "./types";
-export { isBagProfile, isClub, sanitizeClub } from "./validate";
+export {
+  isBagProfile,
+  isClub,
+  migrateBag,
+  migrateClub,
+  sanitizeClub,
+} from "./validate";

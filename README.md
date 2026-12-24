@@ -1,6 +1,6 @@
 # Caddie Script
 
-Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map. Day 2 adds a bag dispersion profile, Open-Meteo hourly tee-time wind, and flat-2D wind physics on that same hole viewer.
+Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map. Day 2 adds a bag dispersion profile, Open-Meteo hourly tee-time wind, and flat-2D wind physics on that same hole viewer. Day 3 adds a 2D Monte Carlo aim-point optimizer that recommends a club and aim line per hole.
 
 There is no backend, no account system, and no API key.
 
@@ -15,7 +15,7 @@ There is no backend, no account system, and no API key.
 
 ## What Day 2 includes
 
-- Editable bag in `src/lib/bag/`: carry, longitudinal/lateral SD, optional L/R bias, stored in metres in `localStorage`
+- Editable bag in `src/lib/bag/`: carry and/or total, longitudinal/lateral SD, optional L/R bias, stored in metres in `localStorage`. Missing carry or total is auto-estimated from a club-category rollout table
 - 1σ / 2σ dispersion ellipses and a seeded Gaussian shot sampler for Day 3 Monte Carlo
 - Open-Meteo hourly tee-time wind (`wind_speed_10m`, `wind_direction_10m`, `wind_gusts_10m`, `precipitation_probability`) with `localStorage` cache and a manual override
 - Flat-2D wind physics in `src/lib/physics/`: meteorological FROM direction decomposed onto the shot bearing, asymmetric carry delta, crosswind drift, and a plays-like distance
@@ -28,9 +28,33 @@ Wind model assumptions (no elevation DEM yet):
 - Crosswind drift (m) = crosswind (m/s) × carry (m) × `0.012`, signed so wind from the right pushes the ball left
 - Plays-like distance = geometric length − carry delta, so into the wind adds metres
 
+## What Day 3 includes
+
+- Pure-TS optimizer in `src/lib/optimizer/`: surface classifier, Broadie-inspired strokes proxy, candidate generator, and seeded Monte Carlo engine
+- Surface overlap priority: `water` > `green` > `bunker` > `fairway` > `wood` > `rough`
+- Par inference from hole length when OSM and the scorecard have no par: `< 220 m` → 3, `< 430 m` → 4, otherwise 5. User-editable par always wins
+- 2,000 deterministic shots per candidate, wind decomposed onto each candidate's actual aim bearing
+- Strategy dial (`safe` / `balanced` / `aggressive`) persisted in `localStorage`
+- Recommended Play card, map aim line / ellipses / shot cloud, and a 1-line cue string for Day 4 export
+- `compileCourse()` helper that scores all 18 holes for later cue / print work
+
+Carry / total assumptions:
+
+- Driver 10% rollout, fairway woods 7%, hybrids 5.5%, long irons 5%, mid irons 3.5%, short irons 2%, wedges 1%, custom 4%
+- `total = carry × (1 + rollout)` and `carry = total / (1 + rollout)`
+- Wind physics and Monte Carlo always use effective carry, whether entered or estimated from total
+- Day 2 `carryMetres` bags migrate as user-entered carry with estimated total
+
+Strokes-proxy assumptions:
+
+- Putting, fairway, rough, and bunker values follow Broadie's distance curve, lifted toward a mid-handicap amateur
+- Water adds a +1 penalty and a 40 m recovery; woods add 48 m of recovery plus 0.62 strokes
+- Full-shot lies get a +0.38 mid-handicap bump on top of the Broadie-shaped curve
+- Blowup is an expected hole score of double bogey or worse, or a water / long wood recovery
+- Safe weights blowup, penalty, and water/wood miss rate heavily; aggressive mostly chases expected strokes
+
 Later days plug into the same course-pack schema:
 
-- Day 3: Monte Carlo aim optimizer
 - Day 4: mobile swipe card, 1-line Apple Watch cue export, print-CSS pocket card
 
 ## Local development

@@ -1,4 +1,5 @@
 import type { HolePack, MetrePoint } from "../lib/osm/types";
+import type { CandidateResult, SurfaceLie } from "../lib/optimizer";
 import {
   bearingToHoleFrame,
   compassLabel,
@@ -13,6 +14,7 @@ interface HoleMapProps {
   unit: DistanceUnit;
   wind?: WindVector | null;
   overlay?: ClubOverlayPlan | null;
+  optimizer?: CandidateResult | null;
 }
 
 interface ViewBox {
@@ -22,9 +24,19 @@ interface ViewBox {
   height: number;
 }
 
+const SURFACE_DOT: Record<SurfaceLie, string> = {
+  water: "#2f6f96",
+  green: "#1f7a32",
+  bunker: "#c4a45e",
+  fairway: "#2f7a3a",
+  wood: "#3d5a32",
+  rough: "#8a9a72",
+};
+
 function collectFramePoints(
   hole: HolePack,
   overlay?: ClubOverlayPlan | null,
+  optimizer?: CandidateResult | null,
 ): MetrePoint[] {
   const local = hole.local;
   const points: MetrePoint[] = [
@@ -53,11 +65,34 @@ function collectFramePoints(
       y: overlay.adjusted.y - overlay.ellipse2.ry,
     });
   }
+  if (optimizer) {
+    points.push(
+      optimizer.candidate.aim.target,
+      optimizer.stillAir,
+      optimizer.adjustedAim,
+      optimizer.meanLanding,
+    );
+    points.push({
+      x: optimizer.adjustedAim.x + optimizer.ellipse2.rx,
+      y: optimizer.adjustedAim.y + optimizer.ellipse2.ry,
+    });
+    points.push({
+      x: optimizer.adjustedAim.x - optimizer.ellipse2.rx,
+      y: optimizer.adjustedAim.y - optimizer.ellipse2.ry,
+    });
+    for (const shot of optimizer.cloud) {
+      points.push({ x: shot.x, y: shot.y });
+    }
+  }
   return points;
 }
 
-function viewBoxFor(hole: HolePack, overlay?: ClubOverlayPlan | null): ViewBox {
-  const points = collectFramePoints(hole, overlay);
+function viewBoxFor(
+  hole: HolePack,
+  overlay?: ClubOverlayPlan | null,
+  optimizer?: CandidateResult | null,
+): ViewBox {
+  const points = collectFramePoints(hole, overlay, optimizer);
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -213,8 +248,88 @@ function ClubOverlay({
   );
 }
 
-export function HoleMap({ hole, unit, wind, overlay }: HoleMapProps) {
-  const view = viewBoxFor(hole, overlay);
+function OptimizerOverlay({
+  plan,
+  view,
+  unit,
+}: {
+  plan: CandidateResult;
+  view: ViewBox;
+  unit: DistanceUnit;
+}) {
+  const tee = svgPoint({ x: 0, y: 0 }, view);
+  const target = svgPoint(plan.candidate.aim.target, view);
+  const adjusted = svgPoint(plan.adjustedAim, view);
+  const mean = svgPoint(plan.meanLanding, view);
+  // Hole-frame aim is clockwise from +Y; SVG Y is flipped, so negate.
+  const rotation = -plan.ellipse1.rotationDeg;
+  return (
+    <g>
+      {plan.cloud.map((shot, index) => {
+        const point = svgPoint(shot, view);
+        return (
+          <circle
+            key={`cloud-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r="1.15"
+            fill={SURFACE_DOT[shot.surface]}
+            fillOpacity="0.72"
+          />
+        );
+      })}
+      <ellipse
+        cx={adjusted.x}
+        cy={adjusted.y}
+        rx={plan.ellipse2.rx}
+        ry={plan.ellipse2.ry}
+        fill="#1b5c34"
+        fillOpacity="0.07"
+        stroke="#1b5c34"
+        strokeWidth="0.6"
+        strokeDasharray="2 1.4"
+        transform={`rotate(${rotation.toFixed(2)} ${adjusted.x} ${adjusted.y})`}
+      />
+      <ellipse
+        cx={adjusted.x}
+        cy={adjusted.y}
+        rx={plan.ellipse1.rx}
+        ry={plan.ellipse1.ry}
+        fill="#1b5c34"
+        fillOpacity="0.14"
+        stroke="#1b5c34"
+        strokeWidth="0.7"
+        transform={`rotate(${rotation.toFixed(2)} ${adjusted.x} ${adjusted.y})`}
+      />
+      <path
+        d={`M${tee.x.toFixed(2)} ${tee.y.toFixed(2)} L${target.x.toFixed(2)} ${target.y.toFixed(2)}`}
+        fill="none"
+        stroke="#1b5c34"
+        strokeWidth="0.9"
+        strokeDasharray="2.2 1.6"
+      />
+      <circle cx={target.x} cy={target.y} r="1.7" fill="#fffdf7" stroke="#1b5c34" strokeWidth="0.6" />
+      <circle cx={adjusted.x} cy={adjusted.y} r="2.2" fill="#c44536" />
+      <circle cx={mean.x} cy={mean.y} r="1.5" fill="#1c2b22" />
+      <text
+        x={adjusted.x + 3.4}
+        y={adjusted.y - 3.2}
+        fontSize="7"
+        fontWeight="700"
+        fill="#1c2b22"
+        stroke="#fffdf7"
+        strokeWidth="1.6"
+        paintOrder="stroke"
+      >
+        {plan.candidate.club.shortLabel} {plan.candidate.aim.label}{" "}
+        {formatDistance(plan.adjustedAim.y, unit)}
+      </text>
+    </g>
+  );
+}
+
+export function HoleMap({ hole, unit, wind, overlay, optimizer }: HoleMapProps) {
+  const view = viewBoxFor(hole, overlay, optimizer);
   const pin = hole.local.pin ?? hole.local.centerline[hole.local.centerline.length - 1];
   const pinSvg = pin ? svgPoint(pin, view) : null;
   const teeSvg = svgPoint(hole.local.tee, view);
@@ -312,6 +427,9 @@ export function HoleMap({ hole, unit, wind, overlay }: HoleMapProps) {
         strokeDasharray="2.4 1.8"
         opacity="0.7"
       />
+      {optimizer ? (
+        <OptimizerOverlay plan={optimizer} view={view} unit={unit} />
+      ) : null}
       {overlay ? <ClubOverlay overlay={overlay} view={view} unit={unit} /> : null}
       <rect
         x={teeSvg.x - 3.2}

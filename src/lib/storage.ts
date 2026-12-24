@@ -1,7 +1,8 @@
 import type { DistanceUnit } from "./units";
 import type { CoursePack } from "./osm/types";
 import { isCoursePack } from "./osm/pack";
-import { cloneDefaultBag, isBagProfile, type BagProfile } from "./bag";
+import { cloneDefaultBag, migrateBag, type BagProfile } from "./bag";
+import type { Strategy } from "./optimizer/types";
 
 const PREFIX = "caddie-script:";
 
@@ -16,6 +17,8 @@ export const STORAGE_KEYS = {
   windOverride: `${PREFIX}wind-override`,
   clubOverlay: `${PREFIX}club-overlay`,
   weather: (cacheId: string) => `${PREFIX}weather:${cacheId}`,
+  strategy: `${PREFIX}strategy`,
+  optimizerOverlay: `${PREFIX}optimizer-overlay`,
 } as const;
 
 export interface TeeTimePreference {
@@ -102,9 +105,8 @@ export function saveOverpassCache(bbox: string, payload: unknown): void {
 
 export function loadBag(): BagProfile {
   const value = readJson<unknown>(STORAGE_KEYS.bag);
-  return isBagProfile(value) && value.clubs.length > 0
-    ? value
-    : cloneDefaultBag();
+  const migrated = migrateBag(value);
+  return migrated && migrated.clubs.length > 0 ? migrated : cloneDefaultBag();
 }
 
 export function saveBag(bag: BagProfile): void {
@@ -156,6 +158,31 @@ export function loadClubOverlay(): boolean {
 export function saveClubOverlay(enabled: boolean): void {
   if (!storageAvailable()) return;
   localStorage.setItem(STORAGE_KEYS.clubOverlay, enabled ? "on" : "off");
+}
+
+export function loadStrategy(): Strategy {
+  if (!storageAvailable()) return "balanced";
+  const value = localStorage.getItem(STORAGE_KEYS.strategy);
+  if (value === "safe" || value === "balanced" || value === "aggressive") {
+    return value;
+  }
+  return "balanced";
+}
+
+export function saveStrategy(strategy: Strategy): void {
+  if (!storageAvailable()) return;
+  localStorage.setItem(STORAGE_KEYS.strategy, strategy);
+}
+
+export function loadOptimizerOverlay(): boolean {
+  if (!storageAvailable()) return true;
+  const value = localStorage.getItem(STORAGE_KEYS.optimizerOverlay);
+  return value !== "off";
+}
+
+export function saveOptimizerOverlay(enabled: boolean): void {
+  if (!storageAvailable()) return;
+  localStorage.setItem(STORAGE_KEYS.optimizerOverlay, enabled ? "on" : "off");
 }
 
 export function loadWeatherCache(cacheId: string): unknown | null {
