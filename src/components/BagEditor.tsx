@@ -1,16 +1,13 @@
+import { useState } from "react";
 import {
   blankClub,
-  carryIsEstimated,
   cloneDefaultBag,
-  clubDistanceWarning,
-  effectiveCarryM,
-  effectiveTotalM,
   setClubCarry,
   setClubTotal,
-  totalIsEstimated,
   type BagProfile,
   type Club,
 } from "../lib/bag";
+import { clubDistanceDisplay } from "../lib/export";
 import {
   convertDistance,
   unitLabel,
@@ -44,6 +41,8 @@ export function BagEditor({
   onChange,
   onSelectClub,
 }: BagEditorProps) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
   function updateClub(id: string, patch: Partial<Club> | Club) {
     onChange({
       clubs: bag.clubs.map((club) =>
@@ -66,210 +65,210 @@ export function BagEditor({
   }
 
   return (
-    <section className="rounded-2xl border border-[#d7d0bf] bg-[#fffdf7] p-4 shadow-sm">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-base font-semibold">Bag & dispersion</h2>
-          <p className="mt-1 text-sm text-[#4b5a50]">
-            Enter carry, total, or both. Distances are stored in metres and shown
-            in {unitLabel(unit)}. A muted <span className="font-semibold">est.</span>{" "}
-            value is auto-filled from the club rollout table. Clear a field to
-            return it to auto-estimate. Bias is negative left, positive right.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <section className="panel-card">
+      <div className="bag-header">
+        <h2>Bag</h2>
+        <div className="bag-actions">
           <button
             type="button"
-            className="rounded-full bg-[#1b5c34] px-4 py-2 text-sm font-semibold text-white"
-            onClick={() =>
-              onChange({
-                clubs: [...bag.clubs, blankClub()],
-              })
-            }
+            className="primary-btn"
+            onClick={() => {
+              const next = blankClub();
+              onChange({ clubs: [...bag.clubs, next] });
+              setExpandedId(next.id);
+            }}
           >
             Add club
           </button>
           <button
             type="button"
-            className="rounded-full border border-[#d7d0bf] bg-white px-4 py-2 text-sm font-semibold"
+            className="ghost-btn"
             onClick={() => onChange(cloneDefaultBag())}
           >
             Reset defaults
           </button>
         </div>
       </div>
+      <p className="helper-note">
+        Distances shown in {unitLabel(unit)}. Tap a club to edit carry, total, or
+        both. A muted est. value is auto-filled from the rollout table.
+      </p>
 
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-3">
         {bag.clubs.map((club) => {
+          const display = clubDistanceDisplay(club, unit);
+          const expanded = expandedId === club.id;
           const selected = club.id === selectedClubId;
-          const carryEstimated = carryIsEstimated(club);
-          const totalEstimated = totalIsEstimated(club);
-          const warning = clubDistanceWarning(club);
           return (
-            <article
-              key={club.id}
-              className={`rounded-xl border p-3 ${
-                selected
-                  ? "border-[#1b5c34] bg-[#f3f8ef]"
-                  : "border-[#d7d0bf] bg-white"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  className="text-left text-sm font-semibold"
-                  onClick={() => onSelectClub(club.id)}
-                >
-                  {selected ? "Selected for hole view" : "Use on hole view"}
-                </button>
-                <button
-                  type="button"
-                  className="text-sm font-semibold text-[#8d3b32] disabled:opacity-40"
-                  disabled={bag.clubs.length <= 1}
-                  onClick={() =>
-                    onChange({
-                      clubs: bag.clubs.filter((item) => item.id !== club.id),
-                    })
-                  }
-                >
-                  Remove
-                </button>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Name
-                  <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
-                    value={club.name}
-                    onChange={(event) =>
-                      updateClub(club.id, { name: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Label
-                  <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
-                    value={club.shortLabel}
-                    maxLength={4}
-                    onChange={(event) =>
-                      updateClub(club.id, { shortLabel: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Carry ({unit === "yards" ? "yd" : "m"})
-                  {carryEstimated ? (
-                    <span className="ml-1 font-semibold text-[#7a6a45]">est.</span>
-                  ) : null}
-                  <input
-                    className={`mt-1 w-full rounded-lg border border-[#d7d0bf] px-2 py-1 text-sm ${
-                      carryEstimated
-                        ? "bg-[#f4f1e6] text-[#4b5a50]"
-                        : "bg-white text-[#1c2b22]"
-                    }`}
-                    inputMode="decimal"
-                    value={displayDistance(effectiveCarryM(club), unit)}
-                    onChange={(event) =>
-                      updateClub(
-                        club.id,
-                        setClubCarry(
-                          club,
-                          parseDisplayDistance(event.target.value, unit),
-                        ),
-                      )
-                    }
-                  />
-                  {!carryEstimated ? (
+            <article key={club.id} className="bag-row">
+              <button
+                type="button"
+                className="w-full text-left"
+                onClick={() =>
+                  setExpandedId((current) => (current === club.id ? null : club.id))
+                }
+              >
+                <div className="bag-row-top">
+                  <p className="m-0 text-sm font-bold">
+                    {club.name} · {club.shortLabel}
+                    {selected ? " · hole view" : ""}
+                  </p>
+                  <span className="badge">{display.badge}</span>
+                </div>
+                <div className="bag-row-meta">
+                  <span>
+                    {display.carryValue} carry · {display.totalValue}{" "}
+                    {display.totalEstimated ? "est." : "total"}
+                  </span>
+                  <span>
+                    ±{displayDistance(club.lateralSdMetres, unit)}{" "}
+                    {display.unitSuffix}
+                  </span>
+                </div>
+              </button>
+
+              {expanded ? (
+                <div className="bag-editor">
+                  <label>
+                    Name
+                    <input
+                      value={club.name}
+                      onChange={(event) =>
+                        updateClub(club.id, { name: event.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Label
+                    <input
+                      value={club.shortLabel}
+                      maxLength={4}
+                      onChange={(event) =>
+                        updateClub(club.id, { shortLabel: event.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Carry ({display.unitSuffix})
+                    {display.carryEstimated ? " · est." : ""}
+                    <input
+                      inputMode="decimal"
+                      value={displayDistance(display.carryMetres, unit)}
+                      onChange={(event) =>
+                        updateClub(
+                          club.id,
+                          setClubCarry(
+                            club,
+                            parseDisplayDistance(event.target.value, unit),
+                          ),
+                        )
+                      }
+                    />
+                    {!display.carryEstimated ? (
+                      <button
+                        type="button"
+                        className="text-left text-[11px] font-semibold text-[#134e32] underline"
+                        onClick={() => updateClub(club.id, setClubCarry(club, null))}
+                      >
+                        Auto carry
+                      </button>
+                    ) : null}
+                  </label>
+                  <label>
+                    Total ({display.unitSuffix})
+                    {display.totalEstimated ? " · est." : ""}
+                    <input
+                      inputMode="decimal"
+                      value={displayDistance(display.totalMetres, unit)}
+                      onChange={(event) =>
+                        updateClub(
+                          club.id,
+                          setClubTotal(
+                            club,
+                            parseDisplayDistance(event.target.value, unit),
+                          ),
+                        )
+                      }
+                    />
+                    {!display.totalEstimated ? (
+                      <button
+                        type="button"
+                        className="text-left text-[11px] font-semibold text-[#134e32] underline"
+                        onClick={() => updateClub(club.id, setClubTotal(club, null))}
+                      >
+                        Auto total
+                      </button>
+                    ) : null}
+                  </label>
+                  <label>
+                    Long SD ({display.unitSuffix})
+                    <input
+                      inputMode="decimal"
+                      value={displayDistance(club.longitudinalSdMetres, unit)}
+                      onChange={(event) =>
+                        updateSpread(
+                          club.id,
+                          "longitudinalSdMetres",
+                          event.target.value,
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    Lateral SD ({display.unitSuffix})
+                    <input
+                      inputMode="decimal"
+                      value={displayDistance(club.lateralSdMetres, unit)}
+                      onChange={(event) =>
+                        updateSpread(
+                          club.id,
+                          "lateralSdMetres",
+                          event.target.value,
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    L/R bias ({display.unitSuffix})
+                    <input
+                      inputMode="decimal"
+                      value={displayDistance(club.biasMetres, unit)}
+                      onChange={(event) =>
+                        updateSpread(club.id, "biasMetres", event.target.value)
+                      }
+                    />
+                  </label>
+                  <div className="flex flex-col justify-end gap-2">
                     <button
                       type="button"
-                      className="mt-1 text-[11px] font-semibold text-[#1b5c34] underline"
-                      onClick={() => updateClub(club.id, setClubCarry(club, null))}
+                      className="ghost-btn"
+                      onClick={() => onSelectClub(club.id)}
                     >
-                      Auto carry
+                      {selected ? "Used on hole view" : "Use on hole view"}
                     </button>
-                  ) : null}
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Total ({unit === "yards" ? "yd" : "m"})
-                  {totalEstimated ? (
-                    <span className="ml-1 font-semibold text-[#7a6a45]">est.</span>
-                  ) : null}
-                  <input
-                    className={`mt-1 w-full rounded-lg border border-[#d7d0bf] px-2 py-1 text-sm ${
-                      totalEstimated
-                        ? "bg-[#f4f1e6] text-[#4b5a50]"
-                        : "bg-white text-[#1c2b22]"
-                    }`}
-                    inputMode="decimal"
-                    value={displayDistance(effectiveTotalM(club), unit)}
-                    onChange={(event) =>
-                      updateClub(
-                        club.id,
-                        setClubTotal(
-                          club,
-                          parseDisplayDistance(event.target.value, unit),
-                        ),
-                      )
-                    }
-                  />
-                  {!totalEstimated ? (
                     <button
                       type="button"
-                      className="mt-1 text-[11px] font-semibold text-[#1b5c34] underline"
-                      onClick={() => updateClub(club.id, setClubTotal(club, null))}
+                      className="ghost-btn"
+                      disabled={bag.clubs.length <= 1}
+                      onClick={() =>
+                        onChange({
+                          clubs: bag.clubs.filter((item) => item.id !== club.id),
+                        })
+                      }
                     >
-                      Auto total
+                      Remove
                     </button>
-                  ) : null}
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Long SD ({unit === "yards" ? "yd" : "m"})
-                  <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
-                    inputMode="decimal"
-                    value={displayDistance(club.longitudinalSdMetres, unit)}
-                    onChange={(event) =>
-                      updateSpread(
-                        club.id,
-                        "longitudinalSdMetres",
-                        event.target.value,
-                      )
-                    }
-                  />
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  Lateral SD ({unit === "yards" ? "yd" : "m"})
-                  <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
-                    inputMode="decimal"
-                    value={displayDistance(club.lateralSdMetres, unit)}
-                    onChange={(event) =>
-                      updateSpread(club.id, "lateralSdMetres", event.target.value)
-                    }
-                  />
-                </label>
-                <label className="text-xs font-semibold text-[#4b5a50]">
-                  L/R bias ({unit === "yards" ? "yd" : "m"})
-                  <input
-                    className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
-                    inputMode="decimal"
-                    value={displayDistance(club.biasMetres, unit)}
-                    onChange={(event) =>
-                      updateSpread(club.id, "biasMetres", event.target.value)
-                    }
-                  />
-                </label>
-              </div>
-              {warning ? (
-                <p className="mt-2 text-xs font-medium text-[#8d3b32]">{warning}</p>
-              ) : (
-                <p className="mt-2 text-xs text-[#4b5a50]">
-                  Physics uses carry {displayDistance(effectiveCarryM(club), unit)}{" "}
-                  {unit === "yards" ? "yd" : "m"}
-                  {carryEstimated ? " (estimated from total)" : ""}.
-                </p>
-              )}
+                  </div>
+                  {display.warning ? (
+                    <p className="warning col-span-2">{display.warning}</p>
+                  ) : (
+                    <p className="muted col-span-2">
+                      Physics uses carry {display.carryValue} {display.unitSuffix}
+                      {display.carryEstimated ? " (estimated from total)" : ""}.
+                    </p>
+                  )}
+                </div>
+              ) : null}
             </article>
           );
         })}

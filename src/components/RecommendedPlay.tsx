@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { effectiveCarryM, effectiveTotalM } from "../lib/bag";
-import { formatSurfaceBreakdown } from "../lib/optimizer";
+import { copyText } from "../lib/export";
 import type {
   CandidateResult,
   HoleOptimization,
   Strategy,
+  SurfaceBreakdown,
 } from "../lib/optimizer";
 import { formatDistance, type DistanceUnit } from "../lib/units";
 
@@ -23,39 +25,41 @@ const STRATEGY_OPTIONS: Array<{ id: Strategy; label: string }> = [
   { id: "aggressive", label: "Aggressive" },
 ];
 
+const SURFACE_COLORS: Array<{ key: keyof SurfaceBreakdown; color: string; label: string }> = [
+  { key: "fairway", color: "#7fb56a", label: "FW" },
+  { key: "green", color: "#3f9a4c", label: "GR" },
+  { key: "rough", color: "#8a9a72", label: "RGH" },
+  { key: "bunker", color: "#e2c98a", label: "Bnk" },
+  { key: "wood", color: "#4f7a45", label: "Wd" },
+  { key: "water", color: "#6aa7c9", label: "Wtr" },
+];
+
 function pct(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-function ResultSummary({
-  result,
-  unit,
-  featured,
-}: {
-  result: CandidateResult;
-  unit: DistanceUnit;
-  featured?: boolean;
-}) {
+function SurfaceBar({ surfaces }: { surfaces: SurfaceBreakdown }) {
   return (
     <div>
-      <p className={`font-semibold ${featured ? "text-lg" : "text-sm"}`}>
-        {result.candidate.club.shortLabel} · {result.candidate.club.name} ·{" "}
-        {result.candidate.aim.label}
-      </p>
-      <p className="mt-1 text-xs text-[#4b5a50]">
-        Carry {formatDistance(effectiveCarryM(result.candidate.club), unit)} · total{" "}
-        {formatDistance(effectiveTotalM(result.candidate.club), unit)}
-      </p>
-      <p className="mt-1 text-sm text-[#4b5a50]">
-        Expected {result.expectedScore.toFixed(2)} · blowup {pct(result.blowupRate)} ·
-        mean landing {formatDistance(result.meanLanding.y, unit)}
-      </p>
-      <p className="mt-1 text-xs text-[#4b5a50]">
-        {formatSurfaceBreakdown(result.surfaces)}
-      </p>
-      {featured ? (
-        <p className="mt-2 text-sm leading-5 text-[#1c2b22]">{result.rationale}</p>
-      ) : null}
+      <div className="surface-bar" aria-hidden="true">
+        {SURFACE_COLORS.map((item) => {
+          const width = Math.max(0, surfaces[item.key] * 100);
+          if (width < 0.4) return null;
+          return (
+            <span
+              key={item.key}
+              style={{ width: `${width}%`, background: item.color }}
+            />
+          );
+        })}
+      </div>
+      <div className="surface-legend">
+        {SURFACE_COLORS.map((item) => (
+          <span key={item.key}>
+            {item.label} {pct(surfaces[item.key])}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -69,108 +73,136 @@ export function RecommendedPlay({
   onStrategyChange,
   onPreview,
 }: RecommendedPlayProps) {
+  const [copied, setCopied] = useState(false);
   const preview =
     plan?.ranked.find((item) => item.candidate.id === previewId) ??
     plan?.recommended ??
     null;
 
+  async function copyCue() {
+    if (!plan) return;
+    const ok = await copyText(plan.cue);
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+
   return (
-    <section className="rounded-2xl border border-[#d7d0bf] bg-[#fffdf7] p-4 shadow-sm">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">Recommended Play</h3>
-          <p className="text-sm text-[#4b5a50]">
-            2,000 seeded shots per line · Broadie-inspired strokes proxy
-          </p>
-        </div>
-        <div
-          className="inline-flex rounded-full border border-[#d7d0bf] bg-white p-1"
-          role="group"
-          aria-label="Strategy dial"
-        >
-          {STRATEGY_OPTIONS.map((option) => {
-            const active = strategy === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={active}
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                  active ? "bg-[#1b5c34] text-white" : "text-[#1c2b22]"
-                }`}
-                onClick={() => onStrategyChange(option.id)}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {busy || !plan || !preview ? (
-        <p className="mt-3 text-sm text-[#4b5a50]">Scoring aim lines…</p>
-      ) : (
-        <>
-          <div className="mt-3 rounded-xl border border-[#d7d0bf] bg-white p-3">
-            <p className="text-xs font-semibold tracking-[0.14em] text-[#1b5c34] uppercase">
-              {previewId ? "Previewing alternative" : "Top pick"} · {plan.par.par}{" "}
-              par
-              {plan.par.source === "inferred" ? " · inferred" : ""}
-              {plan.par.source === "user" ? " · your par" : ""}
-            </p>
-            <div className="mt-2">
-              <ResultSummary result={preview} unit={unit} featured />
-            </div>
-            <p className="mt-2 font-mono text-xs text-[#1b5c34]">
-              {previewId
-                ? `${preview.candidate.club.shortLabel} ${preview.candidate.aim.label} preview`
-                : plan.cue}
-            </p>
-          </div>
-
-          {plan.alternatives.length > 0 ? (
-            <div className="mt-3">
-              <p className="text-xs font-semibold text-[#4b5a50]">
-                Ranked alternatives — tap to preview on the map
+    <>
+      <section className="rec-card">
+        {busy || !plan || !preview ? (
+          <p className="muted">Scoring aim lines…</p>
+        ) : (
+          <>
+            <div className="rec-hero">
+              <p className="rec-call">
+                {preview.candidate.club.shortLabel} · {preview.candidate.aim.label}
               </p>
-              <ul className="mt-2 grid gap-2">
-                {plan.alternatives.map((item, index) => {
-                  const active = preview.candidate.id === item.candidate.id;
-                  return (
-                    <li key={item.candidate.id}>
-                      <button
-                        type="button"
-                        className={`w-full rounded-xl border px-3 py-2 text-left ${
-                          active
-                            ? "border-[#1b5c34] bg-[#eef6ea]"
-                            : "border-[#d7d0bf] bg-white"
-                        }`}
-                        onClick={() =>
-                          onPreview(active ? null : item.candidate.id)
-                        }
-                      >
-                        <p className="text-xs font-semibold text-[#4b5a50]">
-                          #{index + 2}
-                        </p>
-                        <ResultSummary result={item} unit={unit} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
               {previewId ? (
                 <button
                   type="button"
-                  className="mt-2 text-sm font-semibold text-[#1b5c34] underline"
+                  className="text-xs font-bold text-[#134e32] underline"
                   onClick={() => onPreview(null)}
                 >
-                  Back to top pick
+                  Top pick
                 </button>
               ) : null}
             </div>
+            <div className="chip-row">
+              <span className="stat-chip">
+                Expected {preview.expectedScore.toFixed(2)}
+              </span>
+              <span className="stat-chip">{pct(preview.blowupRate)} blowup</span>
+            </div>
+            <p className="carry-line">
+              Carry {formatDistance(effectiveCarryM(preview.candidate.club), unit)} ·
+              Total {formatDistance(effectiveTotalM(preview.candidate.club), unit)}
+            </p>
+            <div className="strategy-pill" role="group" aria-label="Strategy dial">
+              {STRATEGY_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={strategy === option.id}
+                  onClick={() => onStrategyChange(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {plan && preview ? (
+        <div className="play-details">
+          <section className="panel-card">
+            <p className="m-0 text-sm leading-5">{preview.rationale}</p>
+            <div className="mt-3">
+              <SurfaceBar surfaces={preview.surfaces} />
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="m-0 font-mono text-xs text-[#134e32]">{plan.cue}</p>
+              <button type="button" className="ghost-btn" onClick={() => void copyCue()}>
+                {copied ? "Copied" : "Copy hole cue"}
+              </button>
+            </div>
+          </section>
+
+          {plan.alternatives.length > 0 ? (
+            <section>
+              <p className="muted mb-2">Ranked alternatives — tap to preview</p>
+              <div className="alt-row">
+                {plan.alternatives.map((item, index) => {
+                  const active = preview.candidate.id === item.candidate.id;
+                  return (
+                    <AlternativeCard
+                      key={item.candidate.id}
+                      rank={index + 2}
+                      result={item}
+                      unit={unit}
+                      active={active}
+                      onClick={() => onPreview(active ? null : item.candidate.id)}
+                    />
+                  );
+                })}
+              </div>
+            </section>
           ) : null}
-        </>
-      )}
-    </section>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function AlternativeCard({
+  rank,
+  result,
+  unit,
+  active,
+  onClick,
+}: {
+  rank: number;
+  result: CandidateResult;
+  unit: DistanceUnit;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="alt-card"
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      <p className="m-0 text-[11px] font-bold text-[#4d5c52]">#{rank}</p>
+      <p className="m-0 text-sm font-bold">
+        {result.candidate.club.shortLabel} · {result.candidate.aim.label}
+      </p>
+      <p className="m-0 mt-1 text-xs tabular-nums text-[#4d5c52]">
+        {result.expectedScore.toFixed(2)} · {pct(result.blowupRate)} ·{" "}
+        {formatDistance(result.meanLanding.y, unit)}
+      </p>
+    </button>
   );
 }

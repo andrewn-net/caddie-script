@@ -4,7 +4,7 @@ interface AttributionProps {
 
 export function Attribution({ weatherActive = false }: AttributionProps) {
   return (
-    <footer className="mt-8 border-t border-[#d7d0bf] pt-4 text-sm leading-6 text-[#4b5a50]">
+    <footer className="mt-4 text-sm leading-6 text-[#4d5c52]">
       <p>
         Map data ©{" "}
         <a

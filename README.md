@@ -1,6 +1,6 @@
 # Caddie Script
 
-Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map. Day 2 adds a bag dispersion profile, Open-Meteo hourly tee-time wind, and flat-2D wind physics on that same hole viewer. Day 3 adds a 2D Monte Carlo aim-point optimizer that recommends a club and aim line per hole.
+Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map. Day 2 adds a bag dispersion profile, Open-Meteo hourly tee-time wind, and flat-2D wind physics on that same hole viewer. Day 3 adds a 2D Monte Carlo aim-point optimizer that recommends a club and aim line per hole. Day 4 rebuilds the shell as a mobile-first tee-box app and adds Watch cue export plus a printable pocket yardage card.
 
 There is no backend, no account system, and no API key.
 
@@ -53,9 +53,15 @@ Strokes-proxy assumptions:
 - Blowup is an expected hole score of double bogey or worse, or a water / long wood recovery
 - Safe weights blowup, penalty, and water/wood miss rate heavily; aggressive mostly chases expected strokes
 
-Later days plug into the same course-pack schema:
+## What Day 4 includes
 
-- Day 4: mobile swipe card, 1-line Apple Watch cue export, print-CSS pocket card
+- Mobile-first shell for `390×844` one-handed use: compact top bar, thumb-zone Play / Bag / Wind / Card tabs, and a Course & Data sheet
+- Swipeable hole map with Cloud / Club / Clean overlays and a shot-target pill that stays off the scatter
+- Compact Bag rows with Carry/Total estimates, Wind tee-time screen, and a 16-day Open-Meteo helper note
+- `compileCourse()` powers the Card tab: 1-tap 18-line Apple Watch Notes export and an `@media print` pocket yardage card
+- Desktop `≥ 1024px` keeps a centered shell and a 2-column Play split
+
+Watch cues respect the current `m`/`yd` toggle, strategy dial, and tee-time wind header. Print cards include inferred vs user par, plays-like distance, miss/hazard, and OSM ODbL + Open-Meteo CC BY 4.0 attribution.
 
 ## Local development
 

@@ -1,5 +1,14 @@
-const CACHE = "caddie-script-v1";
-const PRECACHE = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE = "caddie-script-v2";
+const PRECACHE = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/favicon.svg",
+  "/icons/apple-touch-icon.png",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/courses/queens-park.json",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

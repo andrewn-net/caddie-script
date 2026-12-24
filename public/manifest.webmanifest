@@ -4,8 +4,8 @@
   "description": "Browser-only pre-round golf game-plan compiler",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f1e6",
-  "theme_color": "#1b5c34",
+  "background_color": "#f6f4ee",
+  "theme_color": "#134e32",
   "lang": "en",
   "icons": [
     {
