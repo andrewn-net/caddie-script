@@ -1,4 +1,8 @@
-export function Attribution() {
+interface AttributionProps {
+  weatherActive?: boolean;
+}
+
+export function Attribution({ weatherActive = false }: AttributionProps) {
   return (
     <footer className="mt-8 border-t border-[#d7d0bf] pt-4 text-sm leading-6 text-[#4b5a50]">
       <p>
@@ -23,7 +27,7 @@ export function Attribution() {
         .
       </p>
       <p>
-        Weather, when added, from{" "}
+        {weatherActive ? "Weather from " : "Weather, when added, from "}
         <a
           className="underline"
           href="https://open-meteo.com/"
