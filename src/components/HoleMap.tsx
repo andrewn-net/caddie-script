@@ -15,6 +15,7 @@ interface HoleMapProps {
   wind?: WindVector | null;
   overlay?: ClubOverlayPlan | null;
   optimizer?: CandidateResult | null;
+  fill?: boolean;
 }
 
 interface ViewBox {
@@ -185,11 +186,9 @@ function WindIndicator({
 function ClubOverlay({
   overlay,
   view,
-  unit,
 }: {
   overlay: ClubOverlayPlan;
   view: ViewBox;
-  unit: DistanceUnit;
 }) {
   const still = svgPoint(overlay.stillAir, view);
   const adjusted = svgPoint(overlay.adjusted, view);
@@ -235,15 +234,6 @@ function ClubOverlay({
       />
       <circle cx={still.x} cy={still.y} r="1.6" fill="#fffdf7" stroke="#1c2b22" strokeWidth="0.5" />
       <circle cx={adjusted.x} cy={adjusted.y} r="2.1" fill="#c44536" />
-      <text
-        x={adjusted.x + 3.4}
-        y={adjusted.y - 3.2}
-        fontSize="7"
-        fontWeight="700"
-        fill="#1c2b22"
-      >
-        {overlay.club.shortLabel} {formatDistance(overlay.adjusted.y, unit)}
-      </text>
     </g>
   );
 }
@@ -251,11 +241,9 @@ function ClubOverlay({
 function OptimizerOverlay({
   plan,
   view,
-  unit,
 }: {
   plan: CandidateResult;
   view: ViewBox;
-  unit: DistanceUnit;
 }) {
   const tee = svgPoint({ x: 0, y: 0 }, view);
   const target = svgPoint(plan.candidate.aim.target, view);
@@ -311,24 +299,31 @@ function OptimizerOverlay({
       <circle cx={target.x} cy={target.y} r="1.7" fill="#fffdf7" stroke="#1b5c34" strokeWidth="0.6" />
       <circle cx={adjusted.x} cy={adjusted.y} r="2.2" fill="#c44536" />
       <circle cx={mean.x} cy={mean.y} r="1.5" fill="#1c2b22" />
-      <text
-        x={adjusted.x + 3.4}
-        y={adjusted.y - 3.2}
-        fontSize="7"
-        fontWeight="700"
-        fill="#1c2b22"
-        stroke="#fffdf7"
-        strokeWidth="1.6"
-        paintOrder="stroke"
-      >
-        {plan.candidate.club.shortLabel} {plan.candidate.aim.label}{" "}
-        {formatDistance(plan.adjustedAim.y, unit)}
-      </text>
     </g>
   );
 }
 
-export function HoleMap({ hole, unit, wind, overlay, optimizer }: HoleMapProps) {
+export function shotTargetLabel(
+  optimizer: CandidateResult | null | undefined,
+  overlay: ClubOverlayPlan | null | undefined,
+  unit: DistanceUnit,
+): string | null {
+  if (optimizer) {
+    return `${optimizer.candidate.club.shortLabel} · ${optimizer.candidate.aim.label} · ${formatDistance(optimizer.adjustedAim.y, unit)}`;
+  }
+  if (overlay) {
+    return `${overlay.club.shortLabel} · ${formatDistance(overlay.adjusted.y, unit)}`;
+  }
+  return null;
+}
+
+export function HoleMap({
+  hole,
+  wind,
+  overlay,
+  optimizer,
+  fill = false,
+}: HoleMapProps) {
   const view = viewBoxFor(hole, overlay, optimizer);
   const pin = hole.local.pin ?? hole.local.centerline[hole.local.centerline.length - 1];
   const pinSvg = pin ? svgPoint(pin, view) : null;
@@ -339,10 +334,14 @@ export function HoleMap({ hole, unit, wind, overlay, optimizer }: HoleMapProps) 
   return (
     <div
       className="hole-map-frame mx-auto"
-      style={{
-        width: `min(100%, 480px, calc(70vh * ${aspect.toFixed(4)}))`,
-        aspectRatio: `${view.width} / ${view.height}`,
-      }}
+      style={
+        fill
+          ? { width: "100%", height: "100%" }
+          : {
+              width: `min(100%, 480px, calc(70vh * ${aspect.toFixed(4)}))`,
+              aspectRatio: `${view.width} / ${view.height}`,
+            }
+      }
     >
     <svg
       className="hole-map block h-full w-full"
@@ -427,10 +426,8 @@ export function HoleMap({ hole, unit, wind, overlay, optimizer }: HoleMapProps) 
         strokeDasharray="2.4 1.8"
         opacity="0.7"
       />
-      {optimizer ? (
-        <OptimizerOverlay plan={optimizer} view={view} unit={unit} />
-      ) : null}
-      {overlay ? <ClubOverlay overlay={overlay} view={view} unit={unit} /> : null}
+      {optimizer ? <OptimizerOverlay plan={optimizer} view={view} /> : null}
+      {overlay ? <ClubOverlay overlay={overlay} view={view} /> : null}
       <rect
         x={teeSvg.x - 3.2}
         y={teeSvg.y - 2.2}

@@ -60,17 +60,15 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-[#d7d0bf] bg-[#fffdf7] p-4 shadow-sm">
-      <h2 className="text-base font-semibold">Course source</h2>
-      <p className="mt-1 text-sm text-[#4b5a50]">
+    <section>
+      <p className="helper-note">
         Queens Park is bundled for offline use. Import a course pack or OSM JSON,
         or fetch one Overpass bbox at a time.
       </p>
       <div className="mt-3 flex flex-col gap-3">
-        <label className="text-sm font-medium">
+        <label className="field">
           Import JSON
           <input
-            className="mt-1 block w-full text-sm"
             type="file"
             accept="application/json,.json"
             disabled={busy}
@@ -80,10 +78,9 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
             }}
           />
         </label>
-        <label className="text-sm font-medium">
+        <label className="field">
           Overpass bbox (south,west,north,east)
           <input
-            className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-3 py-2 text-sm"
             value={bboxText}
             onChange={(event) => setBboxText(event.target.value)}
             spellCheck={false}
@@ -92,7 +89,7 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="rounded-full bg-[#1b5c34] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="primary-btn"
             disabled={busy}
             onClick={() => {
               void handleFetch();
@@ -102,7 +99,7 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
           </button>
           <button
             type="button"
-            className="rounded-full border border-[#d7d0bf] bg-white px-4 py-2 text-sm font-semibold"
+            className="ghost-btn"
             onClick={() =>
               downloadTextFile(
                 `${pack.course.id}.json`,
@@ -115,7 +112,7 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
           </button>
           <button
             type="button"
-            className="rounded-full border border-[#d7d0bf] bg-white px-4 py-2 text-sm font-semibold"
+            className="ghost-btn"
             onClick={() =>
               downloadTextFile(
                 `${pack.course.id}.geojson`,
@@ -127,7 +124,7 @@ export function CourseLoader({ pack, onLoad }: CourseLoaderProps) {
             Export GeoJSON
           </button>
         </div>
-        {status ? <p className="text-sm text-[#4b5a50]">{status}</p> : null}
+        {status ? <p className="muted">{status}</p> : null}
       </div>
     </section>
   );

@@ -1,40 +1,61 @@
-export type AppTab = "hole" | "bag" | "wind";
+import { BagIcon, CardIcon, PlayIcon, WindIcon } from "./icons";
+
+export type AppTab = "play" | "bag" | "wind" | "card";
 
 interface AppTabsProps {
   tab: AppTab;
   onChange: (tab: AppTab) => void;
+  variant?: "bottom" | "desktop";
 }
 
-const TABS: Array<{ id: AppTab; label: string }> = [
-  { id: "hole", label: "Hole" },
-  { id: "bag", label: "Bag" },
-  { id: "wind", label: "Wind" },
+const TABS: Array<{
+  id: AppTab;
+  label: string;
+  icon: typeof PlayIcon;
+}> = [
+  { id: "play", label: "Play", icon: PlayIcon },
+  { id: "bag", label: "Bag", icon: BagIcon },
+  { id: "wind", label: "Wind", icon: WindIcon },
+  { id: "card", label: "Card", icon: CardIcon },
 ];
 
-export function AppTabs({ tab, onChange }: AppTabsProps) {
+export function AppTabs({ tab, onChange, variant = "bottom" }: AppTabsProps) {
+  if (variant === "desktop") {
+    return (
+      <div className="desktop-tabs" role="tablist" aria-label="Caddie Script panels">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => onChange(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="grid grid-cols-3 gap-1 rounded-full border border-[#d7d0bf] bg-white p-1"
-      role="tablist"
-      aria-label="Caddie Script panels"
-    >
+    <nav className="bottom-nav" role="tablist" aria-label="Caddie Script panels">
       {TABS.map((item) => {
-        const active = tab === item.id;
+        const Icon = item.icon;
         return (
           <button
             key={item.id}
             type="button"
             role="tab"
-            aria-selected={active}
-            className={`rounded-full px-3 py-2 text-sm font-semibold ${
-              active ? "bg-[#1b5c34] text-white" : "text-[#1c2b22]"
-            }`}
+            aria-selected={tab === item.id}
+            className="nav-btn"
             onClick={() => onChange(item.id)}
           >
+            <Icon />
             {item.label}
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }
