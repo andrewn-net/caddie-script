@@ -1,0 +1,24 @@
+{
+  "name": "Caddie Script",
+  "short_name": "Caddie",
+  "description": "Browser-only pre-round golf game-plan compiler",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f1e6",
+  "theme_color": "#1b5c34",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

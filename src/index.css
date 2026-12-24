@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Source Sans 3", "Segoe UI", sans-serif;
+  --color-rough: #dfe8d4;
+  --color-fairway: #7fb56a;
+  --color-green: #3f9a4c;
+  --color-sand: #e2c98a;
+  --color-water: #6aa7c9;
+  --color-wood: #4f7a45;
+  --color-ink: #1c2b22;
+  --color-paper: #f4f1e6;
+  --color-card: #fffdf7;
+  --color-line: #d7d0bf;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
