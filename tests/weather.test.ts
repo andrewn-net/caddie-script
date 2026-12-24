@@ -6,6 +6,7 @@ import {
   parseOpenMeteoForecast,
   pickHourlyWind,
   weatherCacheId,
+  zonedDateHour,
 } from "../src/lib/weather";
 
 const samplePayload = {
@@ -61,6 +62,15 @@ describe("Open-Meteo weather client", () => {
         hourly: { ...samplePayload.hourly, wind_speed_10m: [19.5] },
       }),
     ).toThrow(/mismatched/);
+  });
+
+  it("reads the current date and hour in Australia/Melbourne", () => {
+    const zoned = zonedDateHour(
+      "Australia/Melbourne",
+      new Date("2026-12-24T05:46:00Z"),
+    );
+    expect(zoned.date).toBe("2026-12-24");
+    expect(zoned.hour).toBe(16);
   });
 
   it("rounds cache keys by lat/lon and date", () => {

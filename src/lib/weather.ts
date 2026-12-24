@@ -272,3 +272,23 @@ export function localDateIso(now = new Date()): string {
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+/** Current calendar date and hour in an IANA timezone, for tee-time defaults. */
+export function zonedDateHour(
+  timeZone: string,
+  now = new Date(),
+): { date: string; hour: number } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const lookup = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return {
+    date: `${lookup.year}-${lookup.month}-${lookup.day}`,
+    hour: Number(lookup.hour),
+  };
+}

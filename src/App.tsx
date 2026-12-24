@@ -36,8 +36,8 @@ import { formatDistance, type DistanceUnit } from "./lib/units";
 import {
   defaultTimezoneFor,
   fetchHourlyWind,
-  localDateIso,
   pickHourlyWind,
+  zonedDateHour,
   type HourlyWind,
   type ManualWindOverride,
   type WindForecast,
@@ -53,11 +53,12 @@ function parseOptionalInt(value: string): number | null {
   return Number.isInteger(n) ? n : null;
 }
 
+const QUEENS_PARK_FALLBACK_TZ = "Australia/Melbourne";
+
 function initialTeeTime(): { date: string; hour: number } {
   const stored = loadTeeTime();
   if (stored && stored.date && Number.isInteger(stored.hour)) return stored;
-  const now = new Date();
-  return { date: localDateIso(now), hour: now.getHours() };
+  return zonedDateHour(QUEENS_PARK_FALLBACK_TZ);
 }
 
 export default function App() {
@@ -261,11 +262,13 @@ export default function App() {
                   <h2 className="text-xl font-semibold">Hole {hole.ref}</h2>
                   <p className="text-sm text-[#4b5a50]">
                     Tee-to-green {formatDistance(hole.lengthMetres, unit)}
-                    {activeWind
-                      ? ` · plays like ${formatDistance(playsLike, unit)}`
-                      : ""}
                     {hole.osmWayId ? ` · OSM way/${hole.osmWayId}` : ""}
                   </p>
+                  {activeWind ? (
+                    <p className="text-sm font-semibold text-[#1b5c34]">
+                      Plays like {formatDistance(playsLike, unit)}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <label className="text-xs font-semibold text-[#4b5a50]">
@@ -346,6 +349,12 @@ export default function App() {
                 wind={activeWind}
                 overlay={overlay}
               />
+              {overlay ? (
+                <p className="mt-2 text-xs text-[#4b5a50]">
+                  Overlay: white dot is still-air carry, red dot is wind-adjusted
+                  landing, solid ellipse is 1σ, dashed ellipse is 2σ.
+                </p>
+              ) : null}
               <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4b5a50]">
                 <li>Fairways {hole.fairways.length}</li>
                 <li>Bunkers {hole.bunkers.length}</li>

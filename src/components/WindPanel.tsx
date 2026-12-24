@@ -134,7 +134,14 @@ export function WindPanel({
           Refresh forecast
         </button>
       </div>
-      {status ? <p className="mt-2 text-sm text-[#4b5a50]">{status}</p> : null}
+      {override.enabled ? (
+        <p className="mt-2 text-sm text-[#4b5a50]">
+          Manual override is active on the hole view.
+          {status ? ` ${status}` : ""}
+        </p>
+      ) : status ? (
+        <p className="mt-2 text-sm text-[#4b5a50]">{status}</p>
+      ) : null}
 
       <label className="mt-4 flex items-center gap-2 text-sm font-medium">
         <input

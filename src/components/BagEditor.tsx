@@ -151,7 +151,7 @@ export function BagEditor({
                   />
                 </label>
                 <label className="text-xs font-semibold text-[#4b5a50]">
-                  Long SD
+                  Long SD ({unit === "yards" ? "yd" : "m"})
                   <input
                     className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
                     inputMode="decimal"
@@ -166,7 +166,7 @@ export function BagEditor({
                   />
                 </label>
                 <label className="text-xs font-semibold text-[#4b5a50]">
-                  Lateral SD
+                  Lateral SD ({unit === "yards" ? "yd" : "m"})
                   <input
                     className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
                     inputMode="decimal"
@@ -177,7 +177,7 @@ export function BagEditor({
                   />
                 </label>
                 <label className="text-xs font-semibold text-[#4b5a50]">
-                  L/R bias
+                  L/R bias ({unit === "yards" ? "yd" : "m"})
                   <input
                     className="mt-1 w-full rounded-lg border border-[#d7d0bf] bg-white px-2 py-1 text-sm text-[#1c2b22]"
                     inputMode="decimal"

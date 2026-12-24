@@ -203,7 +203,7 @@ function ClubOverlay({
       <text
         x={adjusted.x + 3.4}
         y={adjusted.y - 3.2}
-        fontSize="5.2"
+        fontSize="7"
         fontWeight="700"
         fill="#1c2b22"
       >
@@ -225,7 +225,7 @@ export function HoleMap({ hole, unit, wind, overlay }: HoleMapProps) {
     <div
       className="hole-map-frame mx-auto"
       style={{
-        width: `min(100%, 420px, calc(62vh * ${aspect.toFixed(4)}))`,
+        width: `min(100%, 480px, calc(70vh * ${aspect.toFixed(4)}))`,
         aspectRatio: `${view.width} / ${view.height}`,
       }}
     >
