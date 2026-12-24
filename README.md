@@ -1,6 +1,6 @@
 # Caddie Script
 
-Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map.
+Caddie Script (`caddie-script`) is a browser-only, open-source pre-round golf game-plan compiler. Day 0 lays the foundation: a Vite + React + TypeScript PWA that loads a Queens Park Golf Course sample offline, parses OpenStreetMap golf geometry, and draws a clean 2D tee-to-green hole map. Day 2 adds a bag dispersion profile, Open-Meteo hourly tee-time wind, and flat-2D wind physics on that same hole viewer.
 
 There is no backend, no account system, and no API key.
 
@@ -13,9 +13,23 @@ There is no backend, no account system, and no API key.
 - Optional par and stroke-index fields stored in `localStorage` (Queens Park has no OSM scorecard tags)
 - JSON / GeoJSON course-pack export and OSM or pack import
 
+## What Day 2 includes
+
+- Editable bag in `src/lib/bag/`: carry, longitudinal/lateral SD, optional L/R bias, stored in metres in `localStorage`
+- 1σ / 2σ dispersion ellipses and a seeded Gaussian shot sampler for Day 3 Monte Carlo
+- Open-Meteo hourly tee-time wind (`wind_speed_10m`, `wind_direction_10m`, `wind_gusts_10m`, `precipitation_probability`) with `localStorage` cache and a manual override
+- Flat-2D wind physics in `src/lib/physics/`: meteorological FROM direction decomposed onto the shot bearing, asymmetric carry delta, crosswind drift, and a plays-like distance
+- Hole / Bag / Wind tabs, wind arrow on the 2D map, optional selected-club overlay
+
+Wind model assumptions (no elevation DEM yet):
+
+- Wind direction is meteorological FROM, 0° = north, clockwise
+- Headwind costs `2.2%` of carry per m/s; tailwind returns `1.1%` of carry per m/s
+- Crosswind drift (m) = crosswind (m/s) × carry (m) × `0.012`, signed so wind from the right pushes the ball left
+- Plays-like distance = geometric length − carry delta, so into the wind adds metres
+
 Later days plug into the same course-pack schema:
 
-- Day 2: bag dispersion + Open-Meteo hourly wind
 - Day 3: Monte Carlo aim optimizer
 - Day 4: mobile swipe card, 1-line Apple Watch cue export, print-CSS pocket card
 
@@ -52,6 +66,6 @@ The bundled fixture is a live Overpass capture from 24 Dec 2026 (360 elements). 
 
 Golf geometry is derived from [OpenStreetMap](https://www.openstreetmap.org/copyright) and is available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). If you redistribute a derived course pack or map, keep the OSM attribution and ODbL terms.
 
-Weather is not fetched in Day 0. When Open-Meteo is added, forecasts come from [Open-Meteo](https://open-meteo.com/) and are licensed under [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+Hourly tee-time forecasts come from [Open-Meteo](https://open-meteo.com/) and are licensed under [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 
 Caddie Script source is MIT licensed. See [LICENSE](LICENSE).

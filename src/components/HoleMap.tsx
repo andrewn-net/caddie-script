@@ -1,7 +1,18 @@
 import type { HolePack, MetrePoint } from "../lib/osm/types";
+import {
+  bearingToHoleFrame,
+  compassLabel,
+  windTowardDeg,
+  type WindVector,
+} from "../lib/physics";
+import type { ClubOverlayPlan } from "../lib/shotPlan";
+import { formatDistance, type DistanceUnit } from "../lib/units";
 
 interface HoleMapProps {
   hole: HolePack;
+  unit: DistanceUnit;
+  wind?: WindVector | null;
+  overlay?: ClubOverlayPlan | null;
 }
 
 interface ViewBox {
@@ -11,9 +22,12 @@ interface ViewBox {
   height: number;
 }
 
-function collectFramePoints(hole: HolePack): MetrePoint[] {
+function collectFramePoints(
+  hole: HolePack,
+  overlay?: ClubOverlayPlan | null,
+): MetrePoint[] {
   const local = hole.local;
-  return [
+  const points: MetrePoint[] = [
     local.tee,
     ...(local.pin ? [local.pin] : []),
     ...local.centerline,
@@ -28,10 +42,22 @@ function collectFramePoints(hole: HolePack): MetrePoint[] {
     ...local.woods.flat(),
     ...local.trees,
   ];
+  if (overlay) {
+    points.push(overlay.stillAir, overlay.adjusted, overlay.aim);
+    points.push({
+      x: overlay.adjusted.x + overlay.ellipse2.rx,
+      y: overlay.adjusted.y + overlay.ellipse2.ry,
+    });
+    points.push({
+      x: overlay.adjusted.x - overlay.ellipse2.rx,
+      y: overlay.adjusted.y - overlay.ellipse2.ry,
+    });
+  }
+  return points;
 }
 
-function viewBoxFor(hole: HolePack): ViewBox {
-  const points = collectFramePoints(hole);
+function viewBoxFor(hole: HolePack, overlay?: ClubOverlayPlan | null): ViewBox {
+  const points = collectFramePoints(hole, overlay);
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -85,8 +111,110 @@ function svgPoint(point: MetrePoint, view: ViewBox): { x: number; y: number } {
   };
 }
 
-export function HoleMap({ hole }: HoleMapProps) {
-  const view = viewBoxFor(hole);
+function WindIndicator({
+  hole,
+  wind,
+  view,
+}: {
+  hole: HolePack;
+  wind: WindVector;
+  view: ViewBox;
+}) {
+  const toward = windTowardDeg(wind.directionFromDeg);
+  const frame = bearingToHoleFrame(toward, hole.local.axisBearingDeg);
+  const rotation = (Math.atan2(frame.x, frame.y) * 180) / Math.PI;
+  const cx = view.width - 16;
+  const cy = 16;
+  return (
+    <g aria-label={`Wind from ${compassLabel(wind.directionFromDeg)}`}>
+      <circle cx={cx} cy={cy} r="11" fill="#fffdf7" stroke="#d7d0bf" strokeWidth="0.6" />
+      <g transform={`rotate(${rotation.toFixed(2)} ${cx} ${cy})`}>
+        <line
+          x1={cx}
+          y1={cy + 6}
+          x2={cx}
+          y2={cy - 5}
+          stroke="#1b5c34"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <path
+          d={`M${cx} ${cy - 8} l3.2 4.4 h-6.4 z`}
+          fill="#1b5c34"
+        />
+      </g>
+    </g>
+  );
+}
+
+function ClubOverlay({
+  overlay,
+  view,
+  unit,
+}: {
+  overlay: ClubOverlayPlan;
+  view: ViewBox;
+  unit: DistanceUnit;
+}) {
+  const still = svgPoint(overlay.stillAir, view);
+  const adjusted = svgPoint(overlay.adjusted, view);
+  const tee = svgPoint({ x: 0, y: 0 }, view);
+  return (
+    <g>
+      <ellipse
+        cx={adjusted.x}
+        cy={adjusted.y}
+        rx={overlay.ellipse2.rx}
+        ry={overlay.ellipse2.ry}
+        fill="#1b5c34"
+        fillOpacity="0.08"
+        stroke="#1b5c34"
+        strokeWidth="0.6"
+        strokeDasharray="2 1.4"
+      />
+      <ellipse
+        cx={adjusted.x}
+        cy={adjusted.y}
+        rx={overlay.ellipse1.rx}
+        ry={overlay.ellipse1.ry}
+        fill="#1b5c34"
+        fillOpacity="0.16"
+        stroke="#1b5c34"
+        strokeWidth="0.7"
+      />
+      <path
+        d={`M${tee.x.toFixed(2)} ${tee.y.toFixed(2)} L${still.x.toFixed(2)} ${still.y.toFixed(2)}`}
+        fill="none"
+        stroke="#1c2b22"
+        strokeWidth="0.7"
+        strokeDasharray="1.6 1.4"
+        opacity="0.55"
+      />
+      <line
+        x1={still.x}
+        y1={still.y}
+        x2={adjusted.x}
+        y2={adjusted.y}
+        stroke="#c44536"
+        strokeWidth="1.1"
+      />
+      <circle cx={still.x} cy={still.y} r="1.6" fill="#fffdf7" stroke="#1c2b22" strokeWidth="0.5" />
+      <circle cx={adjusted.x} cy={adjusted.y} r="2.1" fill="#c44536" />
+      <text
+        x={adjusted.x + 3.4}
+        y={adjusted.y - 3.2}
+        fontSize="7"
+        fontWeight="700"
+        fill="#1c2b22"
+      >
+        {overlay.club.shortLabel} {formatDistance(overlay.adjusted.y, unit)}
+      </text>
+    </g>
+  );
+}
+
+export function HoleMap({ hole, unit, wind, overlay }: HoleMapProps) {
+  const view = viewBoxFor(hole, overlay);
   const pin = hole.local.pin ?? hole.local.centerline[hole.local.centerline.length - 1];
   const pinSvg = pin ? svgPoint(pin, view) : null;
   const teeSvg = svgPoint(hole.local.tee, view);
@@ -97,7 +225,7 @@ export function HoleMap({ hole }: HoleMapProps) {
     <div
       className="hole-map-frame mx-auto"
       style={{
-        width: `min(100%, 420px, calc(62vh * ${aspect.toFixed(4)}))`,
+        width: `min(100%, 480px, calc(70vh * ${aspect.toFixed(4)}))`,
         aspectRatio: `${view.width} / ${view.height}`,
       }}
     >
@@ -184,6 +312,7 @@ export function HoleMap({ hole }: HoleMapProps) {
         strokeDasharray="2.4 1.8"
         opacity="0.7"
       />
+      {overlay ? <ClubOverlay overlay={overlay} view={view} unit={unit} /> : null}
       <rect
         x={teeSvg.x - 3.2}
         y={teeSvg.y - 2.2}
@@ -210,6 +339,9 @@ export function HoleMap({ hole }: HoleMapProps) {
             fill="#c44536"
           />
         </g>
+      ) : null}
+      {wind && wind.speedKmh > 0 ? (
+        <WindIndicator hole={hole} wind={wind} view={view} />
       ) : null}
     </svg>
     </div>

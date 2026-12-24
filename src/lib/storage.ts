@@ -1,6 +1,7 @@
 import type { DistanceUnit } from "./units";
 import type { CoursePack } from "./osm/types";
 import { isCoursePack } from "./osm/pack";
+import { cloneDefaultBag, isBagProfile, type BagProfile } from "./bag";
 
 const PREFIX = "caddie-script:";
 
@@ -9,7 +10,32 @@ export const STORAGE_KEYS = {
   course: `${PREFIX}course`,
   scorecard: (courseId: string) => `${PREFIX}scorecard:${courseId}`,
   overpass: (bbox: string) => `${PREFIX}overpass:${bbox}`,
+  bag: `${PREFIX}bag`,
+  selectedClub: `${PREFIX}selected-club`,
+  teeTime: `${PREFIX}tee-time`,
+  windOverride: `${PREFIX}wind-override`,
+  clubOverlay: `${PREFIX}club-overlay`,
+  weather: (cacheId: string) => `${PREFIX}weather:${cacheId}`,
 } as const;
+
+export interface TeeTimePreference {
+  date: string;
+  hour: number;
+}
+
+export interface StoredWindOverride {
+  enabled: boolean;
+  speedKmh: number;
+  directionFromDeg: number;
+  gustsKmh: number;
+}
+
+const DEFAULT_WIND_OVERRIDE: StoredWindOverride = {
+  enabled: false,
+  speedKmh: 15,
+  directionFromDeg: 180,
+  gustsKmh: 22,
+};
 
 export interface ScorecardHole {
   par: number | null;
@@ -72,4 +98,70 @@ export function loadOverpassCache(bbox: string): unknown | null {
 
 export function saveOverpassCache(bbox: string, payload: unknown): void {
   writeJson(STORAGE_KEYS.overpass(bbox), payload);
+}
+
+export function loadBag(): BagProfile {
+  const value = readJson<unknown>(STORAGE_KEYS.bag);
+  return isBagProfile(value) && value.clubs.length > 0
+    ? value
+    : cloneDefaultBag();
+}
+
+export function saveBag(bag: BagProfile): void {
+  writeJson(STORAGE_KEYS.bag, bag);
+}
+
+export function loadSelectedClubId(): string | null {
+  if (!storageAvailable()) return null;
+  return localStorage.getItem(STORAGE_KEYS.selectedClub);
+}
+
+export function saveSelectedClubId(clubId: string): void {
+  if (!storageAvailable()) return;
+  localStorage.setItem(STORAGE_KEYS.selectedClub, clubId);
+}
+
+export function loadTeeTime(): TeeTimePreference | null {
+  return readJson<TeeTimePreference>(STORAGE_KEYS.teeTime);
+}
+
+export function saveTeeTime(teeTime: TeeTimePreference): void {
+  writeJson(STORAGE_KEYS.teeTime, teeTime);
+}
+
+export function loadWindOverride(): StoredWindOverride {
+  const value = readJson<StoredWindOverride>(STORAGE_KEYS.windOverride);
+  if (
+    value &&
+    typeof value.enabled === "boolean" &&
+    Number.isFinite(value.speedKmh) &&
+    Number.isFinite(value.directionFromDeg) &&
+    Number.isFinite(value.gustsKmh)
+  ) {
+    return value;
+  }
+  return { ...DEFAULT_WIND_OVERRIDE };
+}
+
+export function saveWindOverride(override: StoredWindOverride): void {
+  writeJson(STORAGE_KEYS.windOverride, override);
+}
+
+export function loadClubOverlay(): boolean {
+  if (!storageAvailable()) return true;
+  const value = localStorage.getItem(STORAGE_KEYS.clubOverlay);
+  return value !== "off";
+}
+
+export function saveClubOverlay(enabled: boolean): void {
+  if (!storageAvailable()) return;
+  localStorage.setItem(STORAGE_KEYS.clubOverlay, enabled ? "on" : "off");
+}
+
+export function loadWeatherCache(cacheId: string): unknown | null {
+  return readJson(STORAGE_KEYS.weather(cacheId));
+}
+
+export function saveWeatherCache(cacheId: string, forecast: unknown): void {
+  writeJson(STORAGE_KEYS.weather(cacheId), forecast);
 }
